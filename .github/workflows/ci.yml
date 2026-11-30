@@ -48,6 +48,7 @@ jobs:
           java-version: |
             ${{ matrix.jdk }}
             21
+          show-download-progress: true
           # Disable problem matcher
           # (https://github.com/actions/setup-java/blob/v6.2.0/.github/java.json)
           # until builds produce fewer warnings
@@ -66,7 +67,9 @@ jobs:
         # (for example misses dynamically downloaded such as formatter for sptoless-maven-plugin)
         # for modules in active by default profiles
         # (for example includes dependencies of `org.jacoco.core.test.validation.kotlin`, but misses ecj)
-        run: ./mvnw --quiet dependency:go-offline
+        run: |
+          mv ~/.m2 ~/.m2-cache
+          ./mvnw -B --settings=.github/maven-settings.xml dependency:go-offline | grep -v "from local.central"
       - name: 'Generate toolchains.xml'
         env:
           JDK_VERSION: ${{ matrix.jdk }}
@@ -89,6 +92,7 @@ jobs:
       - name: 'Build'
         run: |
           ./mvnw -V -B -e \
+            --settings=.github/maven-settings.xml \
             verify -Djdk.version=${{ matrix.jdk }} -Dbytecode.version=${{ matrix.jdk }} \
             ${{ matrix.ecj && '-Decj' || ''}} \
             --toolchains=toolchains.xml
