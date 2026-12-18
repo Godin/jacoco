@@ -16,8 +16,10 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.fail;
 
 import java.io.ByteArrayOutputStream;
+import java.io.FilterOutputStream;
 import java.io.IOException;
 
+import org.jacoco.core.test.validation.JavaVersion;
 import org.junit.Before;
 import org.junit.Test;
 
@@ -36,6 +38,44 @@ public class XMLElementTest {
 	public void setup() throws IOException {
 		buffer = new ByteArrayOutputStream();
 		root = new XMLElement("root", null, null, false, "UTF-8", buffer);
+	}
+
+	@Test
+	public void should_wrap_OutputStreamWriter_into_BufferedWriter()
+			throws IOException {
+		final StackTraceElement[][] stackTrace = { null };
+		final FilterOutputStream outputStream = new FilterOutputStream(buffer) {
+			@Override
+			public void write(final int b) {
+				stackTrace[0] = Thread.currentThread().getStackTrace();
+			}
+		};
+		root = new XMLElement("root", null, null, false, "UTF-8", outputStream);
+		root.close();
+		int i = 1;
+		assertEquals("org.jacoco.report.csv.XMLElementTest$1",
+				stackTrace[0][i++].getClassName());
+		assertEquals("java.io.FilterOutputStream",
+				stackTrace[0][i++].getClassName());
+		assertEquals("sun.nio.cs.StreamEncoder",
+				stackTrace[0][i++].getClassName());
+		assertEquals("sun.nio.cs.StreamEncoder",
+				stackTrace[0][i++].getClassName());
+		assertEquals("sun.nio.cs.StreamEncoder",
+				stackTrace[0][i++].getClassName());
+		if (!JavaVersion.current().isBefore("19")
+				&& JavaVersion.current().isBefore("24")) {
+			assertEquals("sun.nio.cs.StreamEncoder",
+					stackTrace[0][i++].getClassName());
+		}
+		assertEquals("java.io.OutputStreamWriter",
+				stackTrace[0][i++].getClassName());
+		assertEquals("java.io.BufferedWriter", //
+				stackTrace[0][i++].getClassName());
+		assertEquals("org.jacoco.report.csv.DelimitedWriter",
+				stackTrace[0][i++].getClassName());
+		assertEquals("org.jacoco.report.csv.CSVFormatter$1Visitor",
+				stackTrace[0][i].getClassName());
 	}
 
 	@Test

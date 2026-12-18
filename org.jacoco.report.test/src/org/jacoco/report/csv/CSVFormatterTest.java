@@ -16,11 +16,13 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertSame;
 
 import java.io.BufferedReader;
+import java.io.FilterOutputStream;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.jacoco.core.test.validation.JavaVersion;
 import org.jacoco.report.ILanguageNames;
 import org.jacoco.report.IReportVisitor;
 import org.jacoco.report.MemoryOutput;
@@ -55,6 +57,44 @@ public class CSVFormatterTest {
 	@After
 	public void teardown() {
 		output.assertClosed();
+	}
+
+	@Test
+	public void should_wrap_OutputStreamWriter_into_BufferedWriter()
+			throws IOException {
+		final StackTraceElement[][] stackTrace = { null };
+		final FilterOutputStream outputStream = new FilterOutputStream(output) {
+			@Override
+			public void write(final int b) {
+				stackTrace[0] = Thread.currentThread().getStackTrace();
+			}
+		};
+		visitor = formatter.createVisitor(outputStream);
+		driver.sendBundle(visitor);
+		int i = 1;
+		assertEquals("org.jacoco.report.csv.CSVFormatterTest$1",
+				stackTrace[0][i++].getClassName());
+		assertEquals("java.io.FilterOutputStream",
+				stackTrace[0][i++].getClassName());
+		assertEquals("sun.nio.cs.StreamEncoder",
+				stackTrace[0][i++].getClassName());
+		assertEquals("sun.nio.cs.StreamEncoder",
+				stackTrace[0][i++].getClassName());
+		assertEquals("sun.nio.cs.StreamEncoder",
+				stackTrace[0][i++].getClassName());
+		if (!JavaVersion.current().isBefore("19")
+				&& JavaVersion.current().isBefore("24")) {
+			assertEquals("sun.nio.cs.StreamEncoder",
+					stackTrace[0][i++].getClassName());
+		}
+		assertEquals("java.io.OutputStreamWriter",
+				stackTrace[0][i++].getClassName());
+		assertEquals("java.io.BufferedWriter", //
+				stackTrace[0][i++].getClassName());
+		assertEquals("org.jacoco.report.csv.DelimitedWriter",
+				stackTrace[0][i++].getClassName());
+		assertEquals("org.jacoco.report.csv.CSVFormatter$1Visitor",
+				stackTrace[0][i].getClassName());
 	}
 
 	@Test
